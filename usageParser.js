@@ -42,18 +42,26 @@ export function normalizeConfig(config) {
   const codexDailyUsd = normalizePositiveNumber(config, 'codexDailyUsd', errors);
   const refreshSecondsRaw = normalizePositiveNumber(config, 'refreshSeconds', errors);
   const refreshSeconds = refreshSecondsRaw === null ? null : Math.round(refreshSecondsRaw);
+  const ccusagePath = typeof config?.ccusagePath === 'string'
+    ? config.ccusagePath.trim()
+    : '';
 
   if (refreshSeconds !== null && refreshSeconds < 5)
     errors.push('refreshSeconds deve essere almeno 5');
 
+  const normalizedConfig = {
+    claudeDailyUsd,
+    codexDailyUsd,
+    refreshSeconds,
+  };
+
+  if (ccusagePath)
+    normalizedConfig.ccusagePath = ccusagePath;
+
   return {
     ok: errors.length === 0,
     errors,
-    config: {
-      claudeDailyUsd,
-      codexDailyUsd,
-      refreshSeconds,
-    },
+    config: normalizedConfig,
   };
 }
 

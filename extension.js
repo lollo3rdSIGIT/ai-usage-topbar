@@ -27,6 +27,7 @@ import {
 const CONFIG_FILE = 'config.json';
 const SAFE_RETRY_SECONDS = 60;
 const MIN_REFRESH_SECONDS = 5;
+const CCUSAGE_EXECUTABLE = 'ccusage';
 
 function nowDate() {
   return GLib.DateTime.new_now_local().format('%Y-%m-%d');
@@ -46,6 +47,83 @@ function readJsonFile(path) {
 
 function classForLevel(level) {
   return `ai-usage-${level}`;
+}
+
+function expandHome(path) {
+  if (!path)
+    return '';
+
+  if (path === '~')
+    return GLib.get_home_dir();
+
+  if (path.startsWith('~/'))
+    return GLib.build_filenamev([GLib.get_home_dir(), path.slice(2)]);
+
+  return path;
+}
+
+function isExecutableFile(path) {
+  return Boolean(path) &&
+    GLib.file_test(path, GLib.FileTest.EXISTS) &&
+    GLib.file_test(path, GLib.FileTest.IS_EXECUTABLE);
+}
+
+function addNvmCandidates(candidates) {
+  const versionsDir = GLib.build_filenamev([GLib.get_home_dir(), '.nvm', 'versions', 'node']);
+  const file = Gio.File.new_for_path(versionsDir);
+  let enumerator = null;
+
+  try {
+    enumerator = file.enumerate_children(
+      'standard::name,standard::type',
+      Gio.FileQueryInfoFlags.NONE,
+      null
+    );
+
+    const versionDirs = [];
+    let info;
+    while ((info = enumerator.next_file(null)) !== null) {
+      if (info.get_file_type() === Gio.FileType.DIRECTORY)
+        versionDirs.push(info.get_name());
+    }
+
+    versionDirs.sort().reverse();
+    for (const version of versionDirs)
+      candidates.push(GLib.build_filenamev([versionsDir, version, 'bin', CCUSAGE_EXECUTABLE]));
+  } catch (_error) {
+    // NVM is optional; absence of the directory just means trying other paths.
+  } finally {
+    if (enumerator)
+      enumerator.close(null);
+  }
+}
+
+function findCcusageExecutable(config) {
+  const candidates = [];
+  const configuredPath = expandHome(config.ccusagePath);
+  if (configuredPath)
+    candidates.push(configuredPath);
+
+  const pathExecutable = GLib.find_program_in_path(CCUSAGE_EXECUTABLE);
+  if (pathExecutable)
+    candidates.push(pathExecutable);
+
+  const home = GLib.get_home_dir();
+  candidates.push(
+    GLib.build_filenamev([home, '.local', 'bin', CCUSAGE_EXECUTABLE]),
+    GLib.build_filenamev([home, '.local', 'share', 'pnpm', CCUSAGE_EXECUTABLE]),
+    GLib.build_filenamev([home, '.npm-global', 'bin', CCUSAGE_EXECUTABLE]),
+    GLib.build_filenamev([home, '.bun', 'bin', CCUSAGE_EXECUTABLE]),
+    GLib.build_filenamev([home, '.deno', 'bin', CCUSAGE_EXECUTABLE]),
+    GLib.build_filenamev([home, '.cargo', 'bin', CCUSAGE_EXECUTABLE]),
+    '/usr/local/bin/ccusage',
+    '/usr/bin/ccusage',
+    '/bin/ccusage',
+    '/snap/bin/ccusage'
+  );
+  addNvmCandidates(candidates);
+
+  return candidates.find(isExecutableFile) ?? null;
 }
 
 const AiUsageIndicator = GObject.registerClass(
@@ -246,7 +324,8 @@ class AiUsageIndicator extends PanelMenu.Button {
       return;
     }
 
-    if (!GLib.find_program_in_path('ccusage')) {
+    const ccusageExecutable = findCcusageExecutable(configState.config);
+    if (!ccusageExecutable) {
       this._summary = createStatusSummary(
         STATUS_CCUSAGE_MISSING,
         'ccusage non installato',
@@ -269,7 +348,7 @@ class AiUsageIndicator extends PanelMenu.Button {
     }
 
     const today = nowDate();
-    const argv = ['ccusage', 'daily', '--json', '--since', today, '--until', today];
+    const argv = [ccusageExecutable, 'daily', '--json', '--since', today, '--until', today];
     let proc;
 
     try {

@@ -120,6 +120,7 @@ export default class AiUsageTopbarPreferences extends ExtensionPreferences {
 
     saveButton.connect('clicked', () => {
       const nextConfig = {
+        ...config,
         claudeDailyUsd: claude.spin.value,
         codexDailyUsd: codex.spin.value,
         refreshSeconds: Math.round(refresh.spin.value),

@@ -118,6 +118,7 @@ Campi:
 - `claudeDailyUsd`: soglia giornaliera in USD per Claude Code.
 - `codexDailyUsd`: soglia giornaliera in USD per Codex CLI.
 - `refreshSeconds`: refresh automatico in secondi.
+- `ccusagePath` opzionale: path assoluto o `~/...` verso l'eseguibile `ccusage`, utile quando GNOME Shell non eredita il `PATH` del terminale.
 
 Puoi modificare il file direttamente oppure aprire le preferenze dell'estensione dall'app GNOME Extensions. Le modifiche vengono rilette al refresh successivo, senza riavviare GNOME Shell.
 
@@ -179,7 +180,22 @@ gjs 1.88.0
 
 `ccusage non installato`
 
-Installa `ccusage` e verifica che il comando sia disponibile nel `PATH` della sessione GNOME.
+Installa `ccusage` e verifica dove si trova:
+
+```bash
+command -v ccusage
+```
+
+Se è installato tramite NVM, pnpm, bun o un altro gestore utente, GNOME Shell potrebbe non ereditarne il `PATH`. In quel caso aggiungi `ccusagePath` al file installato:
+
+```json
+{
+  "claudeDailyUsd": 40,
+  "codexDailyUsd": 10,
+  "refreshSeconds": 60,
+  "ccusagePath": "/home/utente/.nvm/versions/node/v24.17.0/bin/ccusage"
+}
+```
 
 `Nessun dato oggi`
 

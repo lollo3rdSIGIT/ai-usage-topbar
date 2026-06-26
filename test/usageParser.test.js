@@ -24,6 +24,16 @@ test('normalizza una configurazione valida', () => {
   assert.deepEqual(normalized.config, config);
 });
 
+test('accetta un path ccusage opzionale', () => {
+  const normalized = normalizeConfig({
+    ...config,
+    ccusagePath: '~/bin/ccusage',
+  });
+
+  assert.equal(normalized.ok, true);
+  assert.equal(normalized.config.ccusagePath, '~/bin/ccusage');
+});
+
 test('rifiuta soglie mancanti o non positive', () => {
   const normalized = normalizeConfig({
     claudeDailyUsd: 0,
