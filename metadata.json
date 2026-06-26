@@ -1,0 +1,10 @@
+{
+  "uuid": "ai-usage-topbar@lterna",
+  "name": "AI Usage Topbar",
+  "description": "Shows Claude Code and Codex CLI daily usage from ccusage in the GNOME Shell top bar.",
+  "shell-version": [
+    "50"
+  ],
+  "version": 1,
+  "url": "https://github.com/lterna/ai-usage-topbar"
+}

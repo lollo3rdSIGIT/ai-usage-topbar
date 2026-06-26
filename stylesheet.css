@@ -1,0 +1,57 @@
+.ai-usage-panel {
+  spacing: 4px;
+}
+
+.ai-usage-icon {
+  padding-left: 2px;
+  padding-right: 2px;
+}
+
+.ai-usage-panel-service,
+.ai-usage-status-message {
+  font-weight: 600;
+}
+
+.ai-usage-separator {
+  color: rgba(255, 255, 255, 0.55);
+  padding-left: 2px;
+  padding-right: 2px;
+}
+
+.ai-usage-green {
+  color: #57e389;
+}
+
+.ai-usage-yellow {
+  color: #f6d32d;
+}
+
+.ai-usage-red {
+  color: #ff7b63;
+}
+
+.ai-usage-menu-header {
+  font-weight: 700;
+}
+
+.ai-usage-menu-row {
+  spacing: 18px;
+}
+
+.ai-usage-menu-label {
+  min-width: 165px;
+}
+
+.ai-usage-menu-value {
+  font-weight: 600;
+  text-align: right;
+  min-width: 90px;
+}
+
+.ai-usage-tooltip {
+  background-color: rgba(32, 32, 32, 0.94);
+  border-radius: 6px;
+  color: #ffffff;
+  padding: 6px 10px;
+  font-weight: 600;
+}

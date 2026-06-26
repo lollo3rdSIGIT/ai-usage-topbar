@@ -1,0 +1,27 @@
+{
+  "name": "ai-usage-topbar",
+  "version": "1.0.0",
+  "private": false,
+  "type": "module",
+  "description": "GNOME Shell 50 extension that shows Claude Code and Codex CLI usage from ccusage.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lterna/ai-usage-topbar.git"
+  },
+  "bugs": {
+    "url": "https://github.com/lterna/ai-usage-topbar/issues"
+  },
+  "homepage": "https://github.com/lterna/ai-usage-topbar#readme",
+  "keywords": [
+    "gnome-shell-extension",
+    "gnome-shell",
+    "ccusage",
+    "claude-code",
+    "codex-cli",
+    "gjs"
+  ],
+  "license": "MIT"
+}
