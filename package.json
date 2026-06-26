@@ -9,12 +9,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/lterna/ai-usage-topbar.git"
+    "url": "git+https://github.com/lollo3rdSIGIT/ai-usage-topbar.git"
   },
   "bugs": {
-    "url": "https://github.com/lterna/ai-usage-topbar/issues"
+    "url": "https://github.com/lollo3rdSIGIT/ai-usage-topbar/issues"
   },
-  "homepage": "https://github.com/lterna/ai-usage-topbar#readme",
+  "homepage": "https://github.com/lollo3rdSIGIT/ai-usage-topbar#readme",
   "keywords": [
     "gnome-shell-extension",
     "gnome-shell",

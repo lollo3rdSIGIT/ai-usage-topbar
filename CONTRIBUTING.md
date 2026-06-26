@@ -21,7 +21,7 @@ Requisiti consigliati:
 Clona il repository:
 
 ```bash
-git clone https://github.com/lterna/ai-usage-topbar.git
+git clone https://github.com/lollo3rdSIGIT/ai-usage-topbar.git
 cd ai-usage-topbar
 ```
 

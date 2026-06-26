@@ -1,6 +1,6 @@
 # ai-usage-topbar
 
-[![Validate](https://github.com/lterna/ai-usage-topbar/actions/workflows/validate.yml/badge.svg)](https://github.com/lterna/ai-usage-topbar/actions/workflows/validate.yml)
+[![Validate](https://github.com/lollo3rdSIGIT/ai-usage-topbar/actions/workflows/validate.yml/badge.svg)](https://github.com/lollo3rdSIGIT/ai-usage-topbar/actions/workflows/validate.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![GNOME Shell](https://img.shields.io/badge/GNOME%20Shell-50.x-4a86cf.svg)](https://gjs.guide/extensions/)
 [![ES Modules](https://img.shields.io/badge/GJS-ES%20Modules-blue.svg)](https://gjs.guide/extensions/overview/imports-and-modules.html)
@@ -68,7 +68,7 @@ Se `ccusage` non è installato, l'indicatore mostra `ccusage non installato`. Se
 Da repository:
 
 ```bash
-git clone https://github.com/lterna/ai-usage-topbar.git
+git clone https://github.com/lollo3rdSIGIT/ai-usage-topbar.git
 cd ai-usage-topbar
 ./install.sh
 ```
