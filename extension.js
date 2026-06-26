@@ -28,6 +28,8 @@ const CONFIG_FILE = 'config.json';
 const SAFE_RETRY_SECONDS = 60;
 const MIN_REFRESH_SECONDS = 5;
 const CCUSAGE_EXECUTABLE = 'ccusage';
+const NODE_EXECUTABLE = 'node';
+const DEFAULT_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
 
 function nowDate() {
   return GLib.DateTime.new_now_local().format('%Y-%m-%d');
@@ -98,6 +100,36 @@ function addNvmCandidates(candidates) {
   }
 }
 
+function addNvmNodeCandidates(candidates) {
+  const versionsDir = GLib.build_filenamev([GLib.get_home_dir(), '.nvm', 'versions', 'node']);
+  const file = Gio.File.new_for_path(versionsDir);
+  let enumerator = null;
+
+  try {
+    enumerator = file.enumerate_children(
+      'standard::name,standard::type',
+      Gio.FileQueryInfoFlags.NONE,
+      null
+    );
+
+    const versionDirs = [];
+    let info;
+    while ((info = enumerator.next_file(null)) !== null) {
+      if (info.get_file_type() === Gio.FileType.DIRECTORY)
+        versionDirs.push(info.get_name());
+    }
+
+    versionDirs.sort().reverse();
+    for (const version of versionDirs)
+      candidates.push(GLib.build_filenamev([versionsDir, version, 'bin', NODE_EXECUTABLE]));
+  } catch (_error) {
+    // NVM is optional; absence of the directory just means trying other paths.
+  } finally {
+    if (enumerator)
+      enumerator.close(null);
+  }
+}
+
 function findCcusageExecutable(config) {
   const candidates = [];
   const configuredPath = expandHome(config.ccusagePath);
@@ -124,6 +156,49 @@ function findCcusageExecutable(config) {
   addNvmCandidates(candidates);
 
   return candidates.find(isExecutableFile) ?? null;
+}
+
+function findNodeExecutable(ccusageExecutable) {
+  const candidates = [];
+  const ccusageDir = GLib.path_get_dirname(ccusageExecutable);
+
+  if (ccusageDir)
+    candidates.push(GLib.build_filenamev([ccusageDir, NODE_EXECUTABLE]));
+
+  const pathExecutable = GLib.find_program_in_path(NODE_EXECUTABLE);
+  if (pathExecutable)
+    candidates.push(pathExecutable);
+
+  candidates.push(
+    GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', NODE_EXECUTABLE]),
+    '/usr/local/bin/node',
+    '/usr/bin/node',
+    '/bin/node',
+    '/snap/bin/node'
+  );
+  addNvmNodeCandidates(candidates);
+
+  return candidates.find(isExecutableFile) ?? null;
+}
+
+function addPathEntry(entries, path) {
+  if (path && !entries.includes(path))
+    entries.push(path);
+}
+
+function pathForCcusageSubprocess(ccusageExecutable) {
+  const entries = [];
+  const nodeExecutable = findNodeExecutable(ccusageExecutable);
+
+  addPathEntry(entries, GLib.path_get_dirname(ccusageExecutable));
+  if (nodeExecutable)
+    addPathEntry(entries, GLib.path_get_dirname(nodeExecutable));
+
+  const currentPath = GLib.getenv('PATH') || DEFAULT_PATH;
+  for (const entry of currentPath.split(':'))
+    addPathEntry(entries, entry);
+
+  return entries.join(':');
 }
 
 const AiUsageIndicator = GObject.registerClass(
@@ -354,10 +429,11 @@ class AiUsageIndicator extends PanelMenu.Button {
     try {
       // Gio.Subprocess keeps ccusage off the Shell main thread; the callback
       // updates UI only after stdout has been fully collected.
-      proc = Gio.Subprocess.new(
-        argv,
+      const launcher = Gio.SubprocessLauncher.new(
         Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE
       );
+      launcher.setenv('PATH', pathForCcusageSubprocess(ccusageExecutable), true);
+      proc = launcher.spawnv(argv);
     } catch (error) {
       this._refreshInProgress = false;
       this._summary = createStatusSummary(STATUS_ERROR, error.message, today, configState.config);

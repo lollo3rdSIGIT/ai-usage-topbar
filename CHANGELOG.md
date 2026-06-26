@@ -19,6 +19,11 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) e il p
 - Template GitHub per issue e pull request.
 - Workflow GitHub Actions per controlli portabili.
 
+### Fixed
+
+- Risolto il rilevamento di `ccusage` quando è installato tramite NVM o altri path utente non presenti nel `PATH` di GNOME Shell.
+- Risolto l'avvio di script `ccusage` con shebang `env node` quando GNOME Shell non eredita il path di `node`.
+
 ## [1.0.0] - 2026-06-26
 
 ### Added
