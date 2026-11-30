@@ -38,6 +38,49 @@
   spacing: 18px;
 }
 
+.ai-usage-progress-item {
+  padding-top: 4px;
+  padding-bottom: 5px;
+}
+
+.ai-usage-progress-header {
+  spacing: 12px;
+}
+
+.ai-usage-progress-label {
+  min-width: 84px;
+}
+
+.ai-usage-progress-value {
+  font-weight: 600;
+  text-align: right;
+  min-width: 142px;
+}
+
+.ai-usage-progress-bar {
+  background-color: rgba(255, 255, 255, 0.18);
+  border-radius: 4px;
+  height: 6px;
+  margin-top: 4px;
+}
+
+.ai-usage-progress-fill {
+  border-radius: 4px;
+  height: 6px;
+}
+
+.ai-usage-progress-fill.ai-usage-green {
+  background-color: #57e389;
+}
+
+.ai-usage-progress-fill.ai-usage-yellow {
+  background-color: #f6d32d;
+}
+
+.ai-usage-progress-fill.ai-usage-red {
+  background-color: #ff7b63;
+}
+
 .ai-usage-menu-label {
   min-width: 165px;
 }

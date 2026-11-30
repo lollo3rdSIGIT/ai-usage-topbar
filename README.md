@@ -6,14 +6,15 @@
 [![ES Modules](https://img.shields.io/badge/GJS-ES%20Modules-blue.svg)](https://gjs.guide/extensions/overview/imports-and-modules.html)
 [![Data source](https://img.shields.io/badge/data-ccusage-informational.svg)](https://github.com/ryoppippi/ccusage)
 
-`ai-usage-topbar` è una GNOME Shell Extension per GNOME Shell 50.x che mostra nella Top Bar l'utilizzo giornaliero di Claude Code e Codex CLI leggendo i dati locali di `ccusage`.
+`ai-usage-topbar` è una GNOME Shell Extension per GNOME Shell 50.x che mostra nella Top Bar l'utilizzo di Claude Code e Codex CLI leggendo i dati locali di `ccusage`.
 
 L'obiettivo è avere un indicatore discreto, sempre visibile e configurabile tramite file, senza inserire soglie o budget direttamente nel codice.
 
 ## Funzionalità
 
-- Indicatore nella Top Bar con percentuali giornaliere per Claude Code e Codex CLI.
-- Menu dettagliato con input, output, cache, token totali, costo stimato e percentuale rispetto alla soglia.
+- Indicatore nella Top Bar con percentuali della finestra 5 ore per Claude Code e GPT/Codex.
+- Menu espanso con barre per 5 ore, settimana e mese.
+- Soglie separate per Claude Code e GPT/Codex, perché costi e consumi sono diversi.
 - Refresh automatico configurabile, 60 secondi di default.
 - Pulsante `Refresh` nel menu.
 - Tooltip sull'indicatore.
@@ -35,20 +36,18 @@ Menu:
 
 ```text
 Claude Code
-Input tokens
-Output tokens
-Cache read
-Cache write
-Totale token
-Costo stimato
-Percentuale rispetto alla soglia
+5 ore      62%  $24.80 / $40.00
+Settimana  28%  $78.40 / $280.00
+Mese        7%  $84.10 / $1200.00
+Token mese
+Costo mese
 
-Codex CLI
-Input
-Output
-Totale token
-Costo stimato
-Percentuale
+GPT / Codex
+5 ore      18%  $1.80 / $10.00
+Settimana  12%  $8.40 / $70.00
+Mese        3%  $9.40 / $300.00
+Token mese
+Costo mese
 
 Ultimo aggiornamento
 Refresh
@@ -61,7 +60,7 @@ Refresh
 - Dati locali già raccolti da Claude Code e/o Codex CLI
 - Node.js 20+ solo per eseguire i test di sviluppo
 
-Se `ccusage` non è installato, l'indicatore mostra `ccusage non installato`. Se oggi non ci sono dati, mostra `Nessun dato oggi`.
+Se `ccusage` non è installato, l'indicatore mostra `ccusage non installato`. Se non ci sono dati nelle finestre correnti, mostra `Nessun dato nel periodo corrente`.
 
 ## Installazione
 
@@ -107,20 +106,28 @@ Le soglie non sono nel codice. L'estensione legge automaticamente `config.json` 
 
 ```json
 {
-  "claudeDailyUsd": 40,
-  "codexDailyUsd": 10,
+  "claudeFiveHourUsd": 40,
+  "claudeWeeklyUsd": 280,
+  "claudeMonthlyUsd": 1200,
+  "codexFiveHourUsd": 10,
+  "codexWeeklyUsd": 70,
+  "codexMonthlyUsd": 300,
   "refreshSeconds": 60
 }
 ```
 
 Campi:
 
-- `claudeDailyUsd`: soglia giornaliera in USD per Claude Code.
-- `codexDailyUsd`: soglia giornaliera in USD per Codex CLI.
+- `claudeFiveHourUsd`, `claudeWeeklyUsd`, `claudeMonthlyUsd`: soglie in USD per Claude Code.
+- `codexFiveHourUsd`, `codexWeeklyUsd`, `codexMonthlyUsd`: soglie in USD per GPT/Codex.
 - `refreshSeconds`: refresh automatico in secondi.
 - `ccusagePath` opzionale: path assoluto o `~/...` verso l'eseguibile `ccusage`, utile quando GNOME Shell non eredita il `PATH` del terminale.
 
+Le vecchie chiavi `claudeDailyUsd` e `codexDailyUsd` sono ancora accettate: vengono convertite in 5 ore, settimana e mese usando moltiplicatori 1x, 7x e 30x.
+
 Puoi modificare il file direttamente oppure aprire le preferenze dell'estensione dall'app GNOME Extensions. Le modifiche vengono rilette al refresh successivo, senza riavviare GNOME Shell.
+
+Per la finestra 5 ore, Claude usa il blocco attivo di `ccusage claude blocks`; GPT/Codex usa le sessioni Codex con attività nelle ultime 5 ore, perché `ccusage` non espone billing blocks Codex separati.
 
 ## Colori
 
@@ -190,24 +197,29 @@ Se è installato tramite NVM, pnpm, bun o un altro gestore utente, GNOME Shell p
 
 ```json
 {
-  "claudeDailyUsd": 40,
-  "codexDailyUsd": 10,
+  "claudeFiveHourUsd": 40,
+  "claudeWeeklyUsd": 280,
+  "claudeMonthlyUsd": 1200,
+  "codexFiveHourUsd": 10,
+  "codexWeeklyUsd": 70,
+  "codexMonthlyUsd": 300,
   "refreshSeconds": 60,
   "ccusagePath": "/home/utente/.nvm/versions/node/v24.17.0/bin/ccusage"
 }
 ```
 
-`Nessun dato oggi`
+`Nessun dato nel periodo corrente`
 
-`ccusage` non ha trovato dati per la data locale corrente. Verifica con:
+`ccusage` non ha trovato dati per le finestre correnti. Verifica con:
 
 ```bash
-ccusage daily --json --since "$(date +%F)" --until "$(date +%F)"
+ccusage claude blocks --json --active --session-length 5
+ccusage weekly --json
 ```
 
 `config.json non valido`
 
-Controlla che `claudeDailyUsd`, `codexDailyUsd` e `refreshSeconds` siano numeri positivi. `refreshSeconds` deve essere almeno 5.
+Controlla che le soglie `*Usd` e `refreshSeconds` siano numeri positivi. `refreshSeconds` deve essere almeno 5.
 
 L'estensione non compare dopo l'installazione
 

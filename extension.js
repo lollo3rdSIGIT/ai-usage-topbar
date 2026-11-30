@@ -21,7 +21,9 @@ import {
   formatUsd,
   normalizeConfig,
   panelText,
-  summarizeDailyUsageJson,
+  summarizeUsageJson,
+  WINDOW_LABELS,
+  WINDOW_ORDER,
 } from './usageParser.js';
 
 const CONFIG_FILE = 'config.json';
@@ -30,6 +32,8 @@ const MIN_REFRESH_SECONDS = 5;
 const CCUSAGE_EXECUTABLE = 'ccusage';
 const NODE_EXECUTABLE = 'node';
 const DEFAULT_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
+const FIVE_HOURS_MS = 5 * 60 * 60 * 1000;
+const PROGRESS_BAR_WIDTH = 150;
 
 function nowDate() {
   return GLib.DateTime.new_now_local().format('%Y-%m-%d');
@@ -37,6 +41,33 @@ function nowDate() {
 
 function nowTimestamp() {
   return GLib.DateTime.new_now_local().format('%Y-%m-%d %H:%M:%S');
+}
+
+function currentWeekStartDate() {
+  const now = GLib.DateTime.new_now_local();
+  const dayOfWeek = Number(now.format('%u'));
+  return now.add_days(-(dayOfWeek - 1)).format('%Y-%m-%d');
+}
+
+function currentMonthStartDate() {
+  return GLib.DateTime.new_now_local().format('%Y-%m-01');
+}
+
+function currentMonthKey() {
+  return GLib.DateTime.new_now_local().format('%Y-%m');
+}
+
+function usageContext() {
+  const nowMs = GLib.DateTime.new_now_local().to_unix() * 1000;
+
+  return {
+    today: nowDate(),
+    weekStart: currentWeekStartDate(),
+    monthStart: currentMonthStartDate(),
+    month: currentMonthKey(),
+    nowMs,
+    fiveHourStartMs: nowMs - FIVE_HOURS_MS,
+  };
 }
 
 function readJsonFile(path) {
@@ -201,6 +232,37 @@ function pathForCcusageSubprocess(ccusageExecutable) {
   return entries.join(':');
 }
 
+function runCcusageJson(argv, envPath) {
+  return new Promise((resolve, reject) => {
+    let proc;
+
+    try {
+      const launcher = Gio.SubprocessLauncher.new(
+        Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE
+      );
+      launcher.setenv('PATH', envPath, true);
+      proc = launcher.spawnv(argv);
+    } catch (error) {
+      reject(error);
+      return;
+    }
+
+    proc.communicate_utf8_async(null, null, (_proc, result) => {
+      try {
+        const [, stdout, stderr] = proc.communicate_utf8_finish(result);
+        if (!proc.get_successful()) {
+          reject(new Error(stderr?.trim() || 'Errore durante ccusage'));
+          return;
+        }
+
+        resolve(stdout);
+      } catch (error) {
+        reject(error);
+      }
+    });
+  });
+}
+
 const AiUsageIndicator = GObject.registerClass(
 class AiUsageIndicator extends PanelMenu.Button {
   _init(extension) {
@@ -345,7 +407,7 @@ class AiUsageIndicator extends PanelMenu.Button {
 
   _tooltipText() {
     if (this._summary.status === STATUS_READY)
-      return `${panelText(this._summary)} - ultimo aggiornamento ${this._lastUpdated}`;
+      return `${panelText(this._summary)} - 5 ore - ultimo aggiornamento ${this._lastUpdated}`;
 
     return `${this._summary.message} - ultimo aggiornamento ${this._lastUpdated}`;
   }
@@ -422,48 +484,47 @@ class AiUsageIndicator extends PanelMenu.Button {
       this._syncPanel();
     }
 
-    const today = nowDate();
-    const argv = [ccusageExecutable, 'daily', '--json', '--since', today, '--until', today];
-    let proc;
+    const context = usageContext();
+    const envPath = pathForCcusageSubprocess(ccusageExecutable);
+    const commands = {
+      claudeBlocks: [ccusageExecutable, 'claude', 'blocks', '--json', '--active', '--session-length', '5'],
+      codexSession: [ccusageExecutable, 'codex', 'session', '--json', '--since', context.today, '--until', context.today],
+      weekly: [ccusageExecutable, 'weekly', '--json', '--since', context.weekStart, '--until', context.today],
+      monthly: [ccusageExecutable, 'monthly', '--json', '--since', context.monthStart, '--until', context.today],
+    };
 
-    try {
-      // Gio.Subprocess keeps ccusage off the Shell main thread; the callback
-      // updates UI only after stdout has been fully collected.
-      const launcher = Gio.SubprocessLauncher.new(
-        Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE
-      );
-      launcher.setenv('PATH', pathForCcusageSubprocess(ccusageExecutable), true);
-      proc = launcher.spawnv(argv);
-    } catch (error) {
-      this._refreshInProgress = false;
-      this._summary = createStatusSummary(STATUS_ERROR, error.message, today, configState.config);
-      this._lastUpdated = nowTimestamp();
-      this._syncPanel();
-      this._rebuildMenu();
-      return;
-    }
-
-    proc.communicate_utf8_async(null, null, (_proc, result) => {
+    Promise.all([
+      runCcusageJson(commands.claudeBlocks, envPath),
+      runCcusageJson(commands.codexSession, envPath),
+      runCcusageJson(commands.weekly, envPath),
+      runCcusageJson(commands.monthly, envPath),
+    ]).then(([claudeBlocks, codexSession, weekly, monthly]) => {
       if (this._destroyed)
         return;
 
-      this._refreshInProgress = false;
-
       try {
-        const [, stdout, stderr] = proc.communicate_utf8_finish(result);
-        if (!proc.get_successful()) {
-          const message = stderr?.trim() || 'Errore durante ccusage';
-          this._summary = createStatusSummary(STATUS_ERROR, message, today, configState.config);
-        } else {
-          this._summary = summarizeDailyUsageJson(stdout, today, configState.config);
-        }
+        this._summary = summarizeUsageJson(
+          {claudeBlocks, codexSession, weekly, monthly},
+          context,
+          configState.config
+        );
       } catch (error) {
-        this._summary = createStatusSummary(STATUS_ERROR, error.message, today, configState.config);
+        this._summary = createStatusSummary(STATUS_ERROR, error.message, context.today, configState.config);
       }
 
       this._lastUpdated = nowTimestamp();
       this._syncPanel();
       this._rebuildMenu();
+    }).catch(error => {
+      if (this._destroyed)
+        return;
+
+      this._summary = createStatusSummary(STATUS_ERROR, error.message, context.today, configState.config);
+      this._lastUpdated = nowTimestamp();
+      this._syncPanel();
+      this._rebuildMenu();
+    }).finally(() => {
+      this._refreshInProgress = false;
     });
   }
 
@@ -516,25 +577,11 @@ class AiUsageIndicator extends PanelMenu.Button {
     this.menu.removeAll();
 
     if (this._summary.status === STATUS_READY) {
-      this._addServiceSection('Claude Code', this._summary.claude, [
-        ['Input tokens', formatInteger(this._summary.claude.input)],
-        ['Output tokens', formatInteger(this._summary.claude.output)],
-        ['Cache read', formatInteger(this._summary.claude.cacheRead)],
-        ['Cache write', formatInteger(this._summary.claude.cacheWrite)],
-        ['Totale token', formatInteger(this._summary.claude.total)],
-        ['Costo stimato', formatUsd(this._summary.claude.cost)],
-        ['Percentuale rispetto alla soglia', formatPercent(this._summary.claude.percent), this._summary.claude.level],
-      ]);
+      this._addServiceSection('Claude Code', this._summary.claude);
 
       this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
-      this._addServiceSection('Codex CLI', this._summary.codex, [
-        ['Input', formatInteger(this._summary.codex.input)],
-        ['Output', formatInteger(this._summary.codex.output)],
-        ['Totale token', formatInteger(this._summary.codex.total)],
-        ['Costo stimato', formatUsd(this._summary.codex.cost)],
-        ['Percentuale', formatPercent(this._summary.codex.percent), this._summary.codex.level],
-      ]);
+      this._addServiceSection('GPT / Codex', this._summary.codex);
     } else {
       const item = new PopupMenu.PopupMenuItem(this._summary.message || 'Errore sconosciuto');
       item.setSensitive(false);
@@ -549,14 +596,70 @@ class AiUsageIndicator extends PanelMenu.Button {
     this.menu.addMenuItem(refreshItem);
   }
 
-  _addServiceSection(title, totals, rows) {
+  _addServiceSection(title, service) {
     const header = new PopupMenu.PopupMenuItem(title);
     header.setSensitive(false);
-    header.label.set_style_class_name(`ai-usage-menu-header ${classForLevel(totals.level)}`);
+    header.label.set_style_class_name(`ai-usage-menu-header ${classForLevel(service.level)}`);
     this.menu.addMenuItem(header);
 
-    for (const [label, value, level] of rows)
-      this.menu.addMenuItem(this._row(label, value, level));
+    for (const window of WINDOW_ORDER)
+      this.menu.addMenuItem(this._progressRow(WINDOW_LABELS[window], service.windows[window]));
+
+    const month = service.windows.month;
+    this.menu.addMenuItem(this._row('Token mese', formatInteger(month.total)));
+    this.menu.addMenuItem(this._row('Costo mese', formatUsd(month.cost)));
+  }
+
+  _progressRow(label, totals) {
+    const item = new PopupMenu.PopupBaseMenuItem({
+      reactive: false,
+      can_focus: false,
+    });
+    item.add_style_class_name('ai-usage-progress-item');
+
+    const box = new St.BoxLayout({
+      vertical: true,
+      x_expand: true,
+    });
+
+    const header = new St.BoxLayout({
+      style_class: 'ai-usage-progress-header',
+      x_expand: true,
+    });
+
+    const labelActor = new St.Label({
+      text: label,
+      style_class: 'ai-usage-progress-label',
+      x_expand: true,
+      y_align: Clutter.ActorAlign.CENTER,
+    });
+
+    const valueActor = new St.Label({
+      text: `${formatPercent(totals.percent)}  ${formatUsd(totals.cost)} / ${formatUsd(totals.threshold)}`,
+      style_class: `ai-usage-progress-value ${classForLevel(totals.level)}`,
+      x_align: Clutter.ActorAlign.END,
+      y_align: Clutter.ActorAlign.CENTER,
+    });
+
+    const bar = new St.Bin({
+      style_class: 'ai-usage-progress-bar',
+      style: `width: ${PROGRESS_BAR_WIDTH}px;`,
+      x_expand: true,
+    });
+    const fillWidth = Math.round(PROGRESS_BAR_WIDTH * Math.min(Math.max(totals.percent, 0), 100) / 100);
+    const fill = new St.Widget({
+      style_class: `ai-usage-progress-fill ${classForLevel(totals.level)}`,
+      style: `width: ${fillWidth}px;`,
+    });
+
+    bar.set_child(fill);
+    header.add_child(labelActor);
+    header.add_child(valueActor);
+    box.add_child(header);
+    box.add_child(bar);
+    item.add_child(box);
+
+    return item;
   }
 
   _row(label, value, level = null) {

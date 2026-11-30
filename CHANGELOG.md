@@ -9,9 +9,11 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) e il p
 ### Added
 
 - Estensione GNOME Shell 50.x con indicatore Top Bar per Claude Code e Codex CLI.
-- Lettura dati locali da `ccusage daily --json`.
+- Lettura dati locali da `ccusage` per blocchi 5 ore, settimana e mese.
 - Refresh automatico configurabile tramite `config.json`.
 - Menu dettagliato con token, cache, costo stimato e percentuali.
+- Percentuali per finestra 5 ore, settimana e mese con soglie separate per Claude Code e GPT/Codex.
+- Barre orizzontali nel menu espanso per rendere più leggibili le soglie correnti.
 - Preferenze GNOME per modificare `config.json`.
 - Script `install.sh` e `uninstall.sh`.
 - Packaging con `gnome-extensions pack`.

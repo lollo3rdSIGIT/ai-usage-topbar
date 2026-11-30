@@ -7,6 +7,15 @@ import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/ex
 import {normalizeConfig} from './usageParser.js';
 
 const CONFIG_FILE = 'config.json';
+const DEFAULT_CONFIG = Object.freeze({
+  claudeFiveHourUsd: 40,
+  claudeWeeklyUsd: 280,
+  claudeMonthlyUsd: 1200,
+  codexFiveHourUsd: 10,
+  codexWeeklyUsd: 70,
+  codexMonthlyUsd: 300,
+  refreshSeconds: 60,
+});
 
 function readConfig(path) {
   const [ok, bytes] = GLib.file_get_contents(path);
@@ -53,12 +62,12 @@ export default class AiUsageTopbarPreferences extends ExtensionPreferences {
     try {
       config = readConfig(configPath);
     } catch (_error) {
-      config = {
-        claudeDailyUsd: 0,
-        codexDailyUsd: 0,
-        refreshSeconds: 60,
-      };
+      config = {...DEFAULT_CONFIG};
     }
+
+    const loaded = normalizeConfig(config);
+    if (loaded.ok)
+      config = {...config, ...loaded.config};
 
     const page = new Adw.PreferencesPage({
       title: 'AI Usage Topbar',
@@ -70,19 +79,55 @@ export default class AiUsageTopbarPreferences extends ExtensionPreferences {
       description: configPath,
     });
 
-    const claude = spinRow(
-      'Soglia giornaliera Claude Code',
-      'USD usati per calcolare la percentuale nella Top Bar',
-      Number(config.claudeDailyUsd) || 0,
+    const claudeFiveHour = spinRow(
+      'Claude Code - 5 ore',
+      'Soglia USD per la percentuale compatta nella Top Bar',
+      Number(config.claudeFiveHourUsd) || 0,
       0,
       100000,
       1,
       2
     );
-    const codex = spinRow(
-      'Soglia giornaliera Codex CLI',
-      'USD usati per calcolare la percentuale nella Top Bar',
-      Number(config.codexDailyUsd) || 0,
+    const claudeWeekly = spinRow(
+      'Claude Code - settimana',
+      'Soglia USD per la barra settimanale',
+      Number(config.claudeWeeklyUsd) || 0,
+      0,
+      100000,
+      1,
+      2
+    );
+    const claudeMonthly = spinRow(
+      'Claude Code - mese',
+      'Soglia USD per la barra mensile',
+      Number(config.claudeMonthlyUsd) || 0,
+      0,
+      100000,
+      1,
+      2
+    );
+    const codexFiveHour = spinRow(
+      'GPT / Codex - 5 ore',
+      'Soglia USD per la percentuale compatta nella Top Bar',
+      Number(config.codexFiveHourUsd) || 0,
+      0,
+      100000,
+      1,
+      2
+    );
+    const codexWeekly = spinRow(
+      'GPT / Codex - settimana',
+      'Soglia USD per la barra settimanale',
+      Number(config.codexWeeklyUsd) || 0,
+      0,
+      100000,
+      1,
+      2
+    );
+    const codexMonthly = spinRow(
+      'GPT / Codex - mese',
+      'Soglia USD per la barra mensile',
+      Number(config.codexMonthlyUsd) || 0,
       0,
       100000,
       1,
@@ -98,8 +143,12 @@ export default class AiUsageTopbarPreferences extends ExtensionPreferences {
       0
     );
 
-    group.add(claude.row);
-    group.add(codex.row);
+    group.add(claudeFiveHour.row);
+    group.add(claudeWeekly.row);
+    group.add(claudeMonthly.row);
+    group.add(codexFiveHour.row);
+    group.add(codexWeekly.row);
+    group.add(codexMonthly.row);
     group.add(refresh.row);
 
     const statusRow = new Adw.ActionRow({
@@ -121,8 +170,12 @@ export default class AiUsageTopbarPreferences extends ExtensionPreferences {
     saveButton.connect('clicked', () => {
       const nextConfig = {
         ...config,
-        claudeDailyUsd: claude.spin.value,
-        codexDailyUsd: codex.spin.value,
+        claudeFiveHourUsd: claudeFiveHour.spin.value,
+        claudeWeeklyUsd: claudeWeekly.spin.value,
+        claudeMonthlyUsd: claudeMonthly.spin.value,
+        codexFiveHourUsd: codexFiveHour.spin.value,
+        codexWeeklyUsd: codexWeekly.spin.value,
+        codexMonthlyUsd: codexMonthly.spin.value,
         refreshSeconds: Math.round(refresh.spin.value),
       };
       const normalized = normalizeConfig(nextConfig);

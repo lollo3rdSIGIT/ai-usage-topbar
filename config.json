@@ -1,5 +1,9 @@
 {
-  "claudeDailyUsd": 40,
-  "codexDailyUsd": 10,
+  "claudeFiveHourUsd": 40,
+  "claudeWeeklyUsd": 280,
+  "claudeMonthlyUsd": 1200,
+  "codexFiveHourUsd": 10,
+  "codexWeeklyUsd": 70,
+  "codexMonthlyUsd": 300,
   "refreshSeconds": 60
 }
